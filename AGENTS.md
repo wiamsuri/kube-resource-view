@@ -30,9 +30,9 @@ graph TD
 1. **Initial Load**: SvelteKit's `load` function fetches the current nodes, pods, and metrics from the K8s API server on the backend, merges metrics with resources, computes aggregates, and returns them as initial data for instant server-side / client-side hydration.
 2. **Real-time Stream**: Immediately after page render, the client opens a Server-Sent Events (SSE) stream to `/api/k8s/stream`.
 3. **SSE Updates**:
-   - **Resource Events**: The backend uses Informers (`k8s.makeInformer`) to watch Node and Pod API resources. It broadcasts `ADD_NODE`, `UPDATE_NODE`, `DELETE_NODE`, `ADD_POD`, `UPDATE_POD`, and `DELETE_POD` events to clients, automatically handling list operations, event watchers, and reconnects.
+   - **Resource Events**: The backend uses Informers (`k8s.makeInformer`) to watch Node and Pod API resources. It broadcasts `ADD_NODE`, `UPDATE_NODE`, `DELETE_NODE`, `ADD_POD`, `UPDATE_POD`, and `DELETE_POD` events to clients, automatically handling list operations, event watchers, and reconnects. On each informer list/relist, it also emits `SYNC_NODES` and `SYNC_PODS` so the client prunes any stale entries missed while disconnected.
    - **Metrics Polling**: The backend polls the K8s Metrics Server (`metrics.k8s.io`) every 10 seconds, pushing `NODE_METRICS` and `POD_METRICS` events. If the Metrics Server is unreachable for two consecutive intervals, it pushes `METRICS_UNAVAILABLE`, prompting the client to display the warning banner.
-   - **Heartbeats**: Keeps connections alive by sending a periodic `HEARTBEAT` event every 20 seconds.
+   - **Heartbeats & Reconnect**: Keeps connections alive by sending a periodic `HEARTBEAT` event every 20 seconds. The client treats streams with no events for 35 seconds as stale and automatically reconnects via a periodic health check as well as `visibilitychange` and `online` listeners.
 
 ---
 

@@ -167,7 +167,8 @@
 
 /* Body */
 .widget-body {
-  margin-top: 0.4rem;
+  margin: calc(0.4rem - 4px) -4px -4px -4px;
+  padding: 4px;
   max-height: 180px;
   overflow-y: auto;
   scrollbar-width: thin;

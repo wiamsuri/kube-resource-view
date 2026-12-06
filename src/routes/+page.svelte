@@ -160,24 +160,33 @@
   });
 
   // ── SSE stream ─────────────────────────────────────────────────────────
+  const STALE_STREAM_MS = 35_000;
   let sse: EventSource | null = null;
   let sseStatus = $state<"connecting" | "connected" | "error">("connecting");
   let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
+  let lastEventAt = Date.now();
 
   function connectSSE() {
+    if (reconnectTimeout) {
+      clearTimeout(reconnectTimeout);
+      reconnectTimeout = null;
+    }
     if (sse) {
       sse.close();
       sse = null;
     }
 
     sseStatus = "connecting";
+    lastEventAt = Date.now();
     sse = new EventSource("/api/k8s/stream");
 
     sse.onopen = () => {
       sseStatus = "connected";
+      lastEventAt = Date.now();
     };
 
     sse.onmessage = (e) => {
+      lastEventAt = Date.now();
       try {
         const event = JSON.parse(e.data);
         if (event.type !== "HEARTBEAT") applySSEEvent(event);
@@ -191,16 +200,41 @@
       sse?.close();
       sse = null;
       // Reconnect after 3s
-      reconnectTimeout = setTimeout(connectSSE, 3000);
+      if (!reconnectTimeout) {
+        reconnectTimeout = setTimeout(connectSSE, 3000);
+      }
     };
+  }
+
+  function checkAndReconnectIfStale() {
+    const isClosed = !sse || sse.readyState === EventSource.CLOSED;
+    const isStale = Date.now() - lastEventAt > STALE_STREAM_MS;
+    if (isClosed || isStale) {
+      connectSSE();
+    }
   }
 
   onMount(() => {
     initTheme();
     connectSSE();
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        checkAndReconnectIfStale();
+      }
+    };
+    const onOnline = () => checkAndReconnectIfStale();
+    const healthInterval = setInterval(checkAndReconnectIfStale, 10_000);
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("online", onOnline);
+
     return () => {
       sse?.close();
       if (reconnectTimeout) clearTimeout(reconnectTimeout);
+      clearInterval(healthInterval);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("online", onOnline);
     };
   });
 </script>

@@ -107,6 +107,15 @@ export function applySSEEvent(event: SSEEvent) {
       nodes.delete(name);
       break;
     }
+    case 'SYNC_NODES': {
+      const validNames = new Set(event.data as string[]);
+      for (const name of nodes.keys()) {
+        if (!validNames.has(name)) {
+          nodes.delete(name);
+        }
+      }
+      break;
+    }
 
     // ── Pods ───────────────────────────────────────────────────────────────
     case 'ADD_POD':
@@ -138,6 +147,20 @@ export function applySSEEvent(event: SSEEvent) {
             break;
           }
         }
+      }
+      break;
+    }
+    case 'SYNC_PODS': {
+      const validUids = new Set(event.data as string[]);
+      const affectedNodes = new Set<string>();
+      for (const [uid, pod] of pods.entries()) {
+        if (!validUids.has(uid)) {
+          pods.delete(uid);
+          if (pod.nodeName) affectedNodes.add(pod.nodeName);
+        }
+      }
+      for (const nodeName of affectedNodes) {
+        recomputeNodeAggregates(nodeName);
       }
       break;
     }

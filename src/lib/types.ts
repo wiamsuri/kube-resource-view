@@ -70,15 +70,15 @@ export interface PodInfo {
 // ─── SSE Events ────────────────────────────────────────────────────────────
 
 export type SSEEventType =
-  | 'ADD_NODE' | 'UPDATE_NODE' | 'DELETE_NODE'
-  | 'ADD_POD'  | 'UPDATE_POD'  | 'DELETE_POD'
+  | 'ADD_NODE' | 'UPDATE_NODE' | 'DELETE_NODE' | 'SYNC_NODES'
+  | 'ADD_POD'  | 'UPDATE_POD'  | 'DELETE_POD'  | 'SYNC_PODS'
   | 'NODE_METRICS' | 'POD_METRICS'
   | 'METRICS_UNAVAILABLE'
   | 'HEARTBEAT';
 
 export interface SSEEvent {
   type: SSEEventType;
-  data?: NodeInfo | PodInfo | NodeMetricsPayload[] | PodMetricsPayload[] | { name: string } | null;
+  data?: NodeInfo | PodInfo | NodeMetricsPayload[] | PodMetricsPayload[] | { name: string } | string[] | null;
 }
 
 export interface NodeMetricsPayload {

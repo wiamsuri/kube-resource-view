@@ -41,7 +41,15 @@ export const GET: RequestHandler = ({ request }) => {
       const nodeInformer = k8s.makeInformer<k8s.V1Node>(
         kc,
         '/api/v1/nodes',
-        () => coreApi.listNode()
+        async () => {
+          const res = await coreApi.listNode();
+          if (!closed) {
+            console.log('[stream] SYNC_NODES');
+            const names = res.items.map((n) => n.metadata?.name ?? '').filter(Boolean);
+            send({ type: 'SYNC_NODES', data: names });
+          }
+          return res;
+        }
       );
 
       nodeInformer.on('add', (obj) => {
@@ -68,7 +76,15 @@ export const GET: RequestHandler = ({ request }) => {
       const podInformer = k8s.makeInformer<k8s.V1Pod>(
         kc,
         '/api/v1/pods',
-        () => coreApi.listPodForAllNamespaces()
+        async () => {
+          const res = await coreApi.listPodForAllNamespaces();
+          if (!closed) {
+            console.log('[stream] SYNC_PODS');
+            const uids = res.items.map((p) => p.metadata?.uid ?? '').filter(Boolean);
+            send({ type: 'SYNC_PODS', data: uids });
+          }
+          return res;
+        }
       );
 
       podInformer.on('add', (obj) => {
